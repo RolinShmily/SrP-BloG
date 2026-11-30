@@ -182,12 +182,13 @@ sudo tee /etc/NetworkManager/conf.d/wifi-powersave-off.conf <<'EOF'
 wifi.powersave = 2
 EOF
 
-# 1. 重载配置文件
+# 重载配置文件
 sudo systemctl reload NetworkManager
 
-# 2. 重新激活当前活跃的 WiFi 连接以立即生效
-ACTIVE_WIFI=$(nmcli -t -f NAME,TYPE con show --active | awk -F: '$2=="802-11-wireless"{print $1; exit}')
-nmcli con up "$ACTIVE_WIFI"
+# 检查状态
+nmcli con show --active
+WIFI_DEV=$(nmcli -t -f DEVICE,TYPE dev | awk -F: '$2=="wifi"{print $1; exit}')
+iw dev "$WIFI_DEV" get power_save
 ```
 
 # Cockpit
