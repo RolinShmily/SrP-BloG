@@ -19,7 +19,8 @@ backend:
 
 site_url: https://blog.srprolin.com
 display_url: https://blog.srprolin.com
-logo_url: https://blog.srprolin.com/favicon/favicon.ico
+logo:
+  src: https://blog.srprolin.com/favicon/favicon.ico
 
 # 全局媒体回退目录
 media_folder: "public/images"
@@ -31,7 +32,10 @@ collections:
     label_singular: "文章"
     folder: "content/posts"
     create: true
-    slug: "{{fields._slug}}"
+    # 由编辑者手动填写 slug（目录名/URL），不再使用 Sveltia 5.0 已移除的 {{fields._slug}} 模板标签
+    slug:
+      editable: true
+      hint: "文章目录名与 URL，例如 28-cms-1"
     path: "{{slug}}/index"
     media_folder: ""
     public_folder: ""
