@@ -174,6 +174,22 @@ sudo firewall-cmd --permanent --zone=internal --add-service=dns
 sudo firewall-cmd --reload
 ```
 
+# 关闭WiFi省电模式
+```zsh
+# 创建 NetworkManager 全局默认配置片段（优先级低于单连接显式配置）：
+sudo tee /etc/NetworkManager/conf.d/wifi-powersave-off.conf <<'EOF'
+[connection]
+wifi.powersave = 2
+EOF
+
+# 1. 重载配置文件
+sudo systemctl reload NetworkManager
+
+# 2. 重新激活当前活跃的 WiFi 连接以立即生效
+ACTIVE_WIFI=$(nmcli -t -f NAME,TYPE con show --active | awk -F: '$2=="802-11-wireless"{print $1; exit}')
+nmcli con up "$ACTIVE_WIFI"
+```
+
 # Cockpit
 
 - [Cockpit is a web-based graphical interface for servers](https://cockpit-project.org/running.html)
