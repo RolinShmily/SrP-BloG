@@ -4,7 +4,7 @@ published: 2026-11-01
 updated: 2026-11-01
 pinned: false
 description: Cloudflare-Tunnel是一个内网穿透工具，可以将内部网络中的服务穿透至Cloudflare中，再通过配置的主机名进行访问，如果是web应用比如nginx，则自动配置https，如果是其他协议，比如ssh，则需要客户端安装cloudflared，进行安全连接。
-image: ''
+image: ./cover.png
 tags:
   - Cloudflare
   - SSH

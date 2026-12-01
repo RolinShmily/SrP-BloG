@@ -4,7 +4,7 @@ published: 2026-11-11
 updated: 2026-11-11
 pinned: true
 description: 继上次使用命令行给Debian苦哈哈地实现路由功能后，我又发现一个好用的Linux发行版——Fedora，默认带Gnome图形化界面，给操作上带来了很大便捷，但一些默认组件的改动也是值得注意的，比如firewalld、默认开启的SELinux，随后便是各种家庭服务器场景了，ssh、smb、frp等等。
-image: ''
+image: ./cover.png
 tags:
   - Fedora
   - Network
