@@ -780,6 +780,28 @@ server {
 }
 ```
 
+### 改良版
+
+在Nginx1.19.4之后，提供了配置字段**ssl_reject_handshake**，可以直接拒绝证书请求，从而不用再伪造一个自签名证书，因此NGINX配置段可以优化为：
+
+```zsh
+# ==================== 防IP访问 - HTTP ====================
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 444;
+}
+ 
+# ==================== 防IP访问 - HTTPS ====================
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on; 
+}
+```
+
 ## 小型下载路由
 
 在最终匹配的server中，可以添加`location`字段，来将本地文件放在HTTP中，
