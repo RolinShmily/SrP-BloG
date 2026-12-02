@@ -11,35 +11,28 @@ draft: true
 
 # Kernel
 
-- v2ray-core
-- xray-core
-- mihomo ( clash )
-- sing-box
+- [Project_V(v2fly、v2ray)](https://www.v2fly.org/)
+- [Project_X(xray)](https://xtls.github.io/)
+- [mihomo(clash)](https://wiki.metacubex.one/)
+- [sing-box](https://sing-box.sagernet.org/)
 
 # Protocol
 
-- Shadowsocks
-- ShadowsocksR
-- Vmess
-- Trojan
-- Vless
-- Reality
-- Hysteria2
+- [Shadowsocks](https://shadowsocks.org/)
+- ShadowsocksR(SSR)
+- [Vmess](https://www.v2ray.com/chapter_02/protocols/vmess.html)
+- [Trojan](https://trojan-gfw.github.io/trojan/protocol)
+- [Vless](https://xtls.github.io/config/outbounds/vless.html)
+- [Reality](https://github.com/xtls/reality)
+- [Hysteria2](https://v2.hysteria.network/)
+- [AnyTLS](https://github.com/anytls/anytls-go)
 
-# Website
+# VPN
 
-- [sing-box](https://sing-box.sagernet.org/)
-- [mihomo](https://wiki.metacubex.one/)
-- [xray](https://xtls.github.io/)
+- [OpenVPN](https://openvpn.net/)
+- [WireGuard](https://www.wireguard.com/)
 
 # Server
-
-> Vless+XTLS-Vision+Reality (+) Hysteria2 (+) Vless+WebSocket+TLS
->
-> via 443 tcp, 8443 tcp and 27015 udp.
->
-> on Debian13 with the kernel of sing-box
-
 ```zsh
 sudo mkdir -p /etc/apt/keyrings &&
    sudo curl -fsSL https://sing-box.app/gpg.key -o /etc/apt/keyrings/sagernet.asc &&
