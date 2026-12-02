@@ -40,10 +40,11 @@ draft: true
 - [V2rayN](https://v2rayn.2dust.link/)
 - [V2rayNG](https://v2rayng.2dust.link/)
 - [V2rayA](https://github.com/v2rayA/v2rayA)
-- [Shadowrocket](https://apps.apple.com/us/app/shadowrocket/id932747118)
+- [Shadowrocket](https://shadowlaunch.com/)
 - [Surge](https://nssurge.com/)
-- [Stash]([https://stashapp.uk/](https://apps.apple.com/us/app/stash/id1596063349?l=zh-Hans-CN))
+- [Stash](https://stash.wiki/)
 - [OpenClash](https://github.com/vernesong/openclash)
+- [Sing-Box-For{Andorid,MacOS,iOS,Linux,Windows}](https://github.com/SagerNet/sing-box/releases)
 
 # Server
 
