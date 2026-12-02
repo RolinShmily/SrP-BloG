@@ -22,7 +22,6 @@ draft: true
 - ShadowsocksR
 - Vmess
 - Trojan
-- XTLS
 - Vless
 - Reality
 - Hysteria2
