@@ -32,6 +32,19 @@ draft: true
 - [OpenVPN](https://openvpn.net/)
 - [WireGuard](https://www.wireguard.com/)
 
+# APP
+
+- [Clash Verge Rev](https://www.clashverge.dev/)
+- [Flclash](https://flclash.cc/en/)
+- [MetaCubeXDashboard](https://github.com/MetaCubeX/metacubexd)
+- [V2rayN](https://v2rayn.2dust.link/)
+- [V2rayNG](https://v2rayng.2dust.link/)
+- [V2rayA](https://github.com/v2rayA/v2rayA)
+- [Shadowrocket](https://apps.apple.com/us/app/shadowrocket/id932747118)
+- [Surge](https://nssurge.com/)
+- [Stash]([https://stashapp.uk/](https://apps.apple.com/us/app/stash/id1596063349?l=zh-Hans-CN))
+- [OpenClash](https://github.com/vernesong/openclash)
+
 # Server
 
 > server: debian13
