@@ -11,6 +11,13 @@ const REVEAL_DURATION = 400;
 const REVEAL_EASING = "ease-out";
 
 /**
+ * Document-global handle to the currently attached view-transition reveal
+ * animation, so it can be cancelled as soon as the transition ends or before a
+ * new transition supersedes it.
+ */
+let activeRevealAnimation: Animation | null = null;
+
+/**
  * Flip the theme class on <html> with CSS transitions suppressed for one frame.
  *
  * next-themes can suppress them itself through `disableTransitionOnChange`, but
@@ -85,6 +92,12 @@ export function ThemeToggle() {
       typeof document.startViewTransition === "function" &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+    // Drop any lingering forwards-filled reveal animation before starting a new
+    // transition (or instant fallback), so an earlier toggle's clip-path cannot
+    // leak onto the next view transition's pseudo-elements.
+    activeRevealAnimation?.cancel();
+    activeRevealAnimation = null;
+
     if (!canReveal) {
       applyThemeClass(next, persist);
       return;
@@ -115,9 +128,24 @@ export function ThemeToggle() {
       applyThemeClass(next, persist);
     });
 
+    let finished = false;
+    let revealAnimation: Animation | undefined;
+
+    const cleanup = () => {
+      finished = true;
+      if (revealAnimation) {
+        revealAnimation.cancel();
+        if (activeRevealAnimation === revealAnimation) {
+          activeRevealAnimation = null;
+        }
+        revealAnimation = undefined;
+      }
+    };
+
     transition.ready
       .then(() => {
-        document.documentElement.animate(
+        if (finished) return;
+        revealAnimation = document.documentElement.animate(
           { clipPath: next === "dark" ? [...clipPath].reverse() : clipPath },
           {
             duration: REVEAL_DURATION,
@@ -127,16 +155,32 @@ export function ThemeToggle() {
               next === "dark" ? "::view-transition-old(root)" : "::view-transition-new(root)",
           },
         );
+        activeRevealAnimation = revealAnimation;
       })
       .catch((error: unknown) => {
         // Clicking again mid-reveal makes the browser skip the in-flight
-        // transition, which rejects `ready` with an InvalidStateError. The
-        // theme itself has already been applied, so there is nothing to undo.
-        // Anything else is a real bug and should surface.
-        if (!(error instanceof DOMException && error.name === "InvalidStateError")) {
+        // transition, which rejects `ready` with AbortError (or
+        // InvalidStateError). The theme itself has already been applied, so
+        // there is nothing to undo. Anything else is a real bug and should
+        // surface.
+        if (
+          !(
+            error instanceof DOMException &&
+            (error.name === "AbortError" || error.name === "InvalidStateError")
+          )
+        ) {
           throw error;
         }
       });
+
+    // `fill: "forwards"` holds the final clip-path until the browser tears down
+    // the view-transition pseudo-elements (preventing a one-frame flash when
+    // `::view-transition-old(root)` finishes shrinking to 0px). Chromium retains
+    // forwards-filling WAAPI animations on `(<html>, ::view-transition-*)`
+    // across transitions, however, which would immediately clip the *next*
+    // transition's `::view-transition-old(root)` to `circle(0px)` — cancelling
+    // on `finished` removes that stale effect once the layer is gone.
+    transition.finished.then(cleanup, cleanup);
   }
 
   return (
