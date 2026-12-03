@@ -1,13 +1,14 @@
 name: auto-pr
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: ["Friend Link PR Trigger"]
+    types: [completed]
   issue_comment:
     types: [created]
 
 concurrency:
-  group: friend-link-pr-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: friend-link-pr-${{ github.event.workflow_run.head_sha || github.event.issue.number }}
   cancel-in-progress: false
 
 permissions:
@@ -21,8 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     if: |
       (
-        github.event_name == 'pull_request_target' &&
-        github.event.pull_request.state == 'open'
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success'
       ) || (
         github.event_name == 'issue_comment' &&
         github.event.issue.pull_request != null &&
@@ -31,7 +33,7 @@ jobs:
         contains(github.event.comment.body, '/recheck')
       )
     steps:
-      # SECURITY: Never checkout the PR head inside pull_request_target; always execute scripts from the trusted base branch.
+      # SECURITY: Always execute validation scripts from the trusted default branch, never the PR head.
       - name: Checkout trusted default branch
         uses: actions/checkout@v4
         with:
