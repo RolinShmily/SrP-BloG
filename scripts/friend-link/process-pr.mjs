@@ -127,8 +127,37 @@ async function loadExistingFriendsForPr(api, baseSha, changedMap, renamedFromPat
   return entries;
 }
 
+async function resolvePullNumberFromWorkflowRun(api, workflowRun, logger) {
+  const expectedSha = workflowRun?.head_sha || '';
+
+  // 1. Same-repo PRs are attached directly to `workflow_run.pull_requests`.
+  const directNumber = workflowRun?.pull_requests?.[0]?.number;
+  if (directNumber) {
+    return { pullNumber: directNumber, expectedSha };
+  }
+
+  // 2. Fork PRs leave `workflow_run.pull_requests` empty; locate via head owner/branch + head_sha.
+  const headOwner = workflowRun?.head_repository?.owner?.login;
+  const headBranch = workflowRun?.head_branch;
+  if (headOwner && headBranch) {
+    const candidates = await api.listPulls({ head: `${headOwner}:${headBranch}`, state: 'open' });
+    const exact = candidates.find((p) => !expectedSha || p.head?.sha === expectedSha);
+    if (exact) return { pullNumber: exact.number, expectedSha };
+  }
+
+  // 3. Fallback scan of open PRs matching the trusted platform-provided `head_sha`.
+  if (expectedSha) {
+    const openPulls = await api.listPulls({ state: 'open' });
+    const matched = openPulls.find((p) => p.head?.sha === expectedSha);
+    if (matched) return { pullNumber: matched.number, expectedSha };
+  }
+
+  logger.info(`[pr] Could not resolve an open PR for workflow_run head_sha=${expectedSha}. Skipping.`);
+  return { pullNumber: null, expectedSha };
+}
+
 /**
- * Processes a friend-link Pull Request event (`pull_request_target` or `issue_comment` `/recheck`).
+ * Processes a friend-link Pull Request event (`workflow_run`, `pull_request_target`, or `issue_comment` `/recheck`).
  */
 export async function processFriendLinkPr({
   api,
@@ -141,7 +170,8 @@ export async function processFriendLinkPr({
   logger = console,
 }) {
   const isRecheck = eventName === 'issue_comment';
-  let pullNumber;
+  let pullNumber = null;
+  let expectedHeadSha = null;
 
   if (isRecheck) {
     const issue = payload?.issue;
@@ -162,6 +192,10 @@ export async function processFriendLinkPr({
       return { action: 'skipped', reason: 'unauthorized_recheck' };
     }
     pullNumber = issue.number;
+  } else if (eventName === 'workflow_run') {
+    const resolved = await resolvePullNumberFromWorkflowRun(api, payload?.workflow_run, logger);
+    pullNumber = resolved.pullNumber;
+    expectedHeadSha = resolved.expectedSha || null;
   } else {
     pullNumber = payload?.pull_request?.number;
   }
@@ -176,6 +210,14 @@ export async function processFriendLinkPr({
   if (pr.state !== 'open') {
     logger.info(`[pr #${pullNumber}] PR is ${pr.state}. Skipping.`);
     return { action: 'skipped', reason: 'pr_not_open' };
+  }
+
+  // Security & freshness guard for `workflow_run`: skip stale runs if a newer commit was pushed.
+  if (expectedHeadSha && pr.head?.sha && pr.head.sha !== expectedHeadSha) {
+    logger.info(
+      `[pr #${pullNumber}] Stale workflow_run head_sha=${expectedHeadSha} (current=${pr.head.sha}). Skipping.`,
+    );
+    return { action: 'skipped', reason: 'stale_head_sha' };
   }
 
   const rawFiles = await api.listPullFiles(pullNumber);

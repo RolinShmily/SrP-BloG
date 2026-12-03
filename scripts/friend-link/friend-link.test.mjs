@@ -947,4 +947,69 @@ describe('end-to-end PR workflow (processFriendLinkPr)', () => {
     assert.deepEqual(api.state.deletedRefs, ['heads/feat/bob']);
     assert.equal(api.state.reactions.length, 1);
   });
+
+  test('workflow_run resolves Fork PR by head owner/branch + head_sha and skips stale head_sha runs', async () => {
+    const api = createMockGitHubApi({
+      filesByRef: {
+        main: {},
+        'fork-sha-new': { 'content/friends/Bob_Site.json': validJson },
+      },
+      pulls: {
+        25: {
+          number: 25,
+          state: 'open',
+          draft: false,
+          title: 'add bob from fork',
+          head: { ref: 'main', sha: 'fork-sha-new', repo: { owner: { login: 'bob-fork' }, name: 'SrP-BloG' } },
+          base: { ref: 'main', sha: 'main' },
+          labels: [],
+        },
+      },
+      pullFiles: {
+        25: [{ filename: 'content/friends/Bob_Site.json', status: 'added' }],
+      },
+    });
+    api.state.issues[25] = api.state.pulls[25];
+
+    // Stale run with old head_sha must be skipped cleanly.
+    const stale = await processFriendLinkPr({
+      api,
+      eventName: 'workflow_run',
+      payload: {
+        workflow_run: {
+          head_sha: 'fork-sha-old',
+          head_branch: 'main',
+          head_repository: { owner: { login: 'bob-fork' } },
+          pull_requests: [{ number: 25 }],
+        },
+      },
+      siteBase: SITE_BASE,
+      fetchImpl: healthyFetch,
+      logger: silent,
+    });
+    assert.equal(stale.action, 'skipped');
+    assert.equal(stale.reason, 'stale_head_sha');
+
+    // Fork workflow_run with empty `pull_requests: []` resolves PR #25 via head owner/branch + head_sha and auto-merges!
+    const fresh = await processFriendLinkPr({
+      api,
+      eventName: 'workflow_run',
+      payload: {
+        workflow_run: {
+          head_sha: 'fork-sha-new',
+          head_branch: 'main',
+          head_repository: { owner: { login: 'bob-fork' } },
+          pull_requests: [],
+        },
+      },
+      siteBase: SITE_BASE,
+      fetchImpl: healthyFetch,
+      logger: silent,
+    });
+    assert.equal(fresh.action, 'merged');
+    assert.equal(api.state.mergedPulls.length, 1);
+    assert.equal(api.state.mergedPulls[0].opts.sha, 'fork-sha-new');
+    // Fork branch must never be deleted in upstream repo.
+    assert.equal(api.state.deletedRefs.length, 0);
+  });
 });
