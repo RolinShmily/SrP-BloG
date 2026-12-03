@@ -6,7 +6,7 @@ import { GitHubApi } from './github-api.mjs';
 import { formatValidationChecklist } from './messages.mjs';
 import { processFriendLinkIssue } from './process-issue.mjs';
 import { processFriendLinkPr } from './process-pr.mjs';
-import { validateFriendEntry } from './validator.mjs';
+import { parseJsonText, validateFriendEntry } from './validator.mjs';
 
 function parseRepoSlug(slug) {
   const [owner, repo] = String(slug || '').split('/');
@@ -44,7 +44,7 @@ function loadLocalFriends(repoRoot = process.cwd()) {
   for (const name of files) {
     const absPath = path.join(dir, name);
     try {
-      const data = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+      const data = parseJsonText(fs.readFileSync(absPath, 'utf8'));
       entries.push({ path: `${FRIENDS_DIR}${name}`, data });
     } catch {
       // Skip malformed files when loading peers; target file parse errors are reported explicitly.
@@ -73,7 +73,7 @@ async function runLocalCheck(targetFiles) {
     const relPath = path.relative(repoRoot, absPath).replace(/\\/g, '/');
     let parsed;
     try {
-      parsed = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+      parsed = parseJsonText(fs.readFileSync(absPath, 'utf8'));
     } catch (err) {
       console.error(`❌ ${relPath}: Invalid JSON (${err?.message || err})`);
       failures += 1;

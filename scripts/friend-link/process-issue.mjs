@@ -21,6 +21,7 @@ import {
   detectIssueLanguage,
   extractIssueFriendData,
   formatFriendJson,
+  parseJsonText,
   sanitizeFileStem,
   validateFriendEntry,
 } from './validator.mjs';
@@ -48,7 +49,7 @@ export async function loadExistingFriendsFromRepo(api, ref) {
   for (const file of jsonFiles) {
     try {
       const { content } = await api.getTextFile(file.path, { ref });
-      const data = JSON.parse(content);
+      const data = parseJsonText(content);
       if (data && typeof data === 'object' && !Array.isArray(data)) {
         entries.push({ path: file.path, data });
       }

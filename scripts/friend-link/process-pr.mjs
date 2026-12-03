@@ -17,6 +17,7 @@ import {
   computeFingerprint,
   decodeRepoPath,
   isDirectFriendJsonPath,
+  parseJsonText,
   validateFriendEntry,
 } from './validator.mjs';
 
@@ -108,7 +109,7 @@ async function loadExistingFriendsForPr(api, baseSha, changedMap, renamedFromPat
     }
     try {
       const { content } = await api.getTextFile(p, { ref: baseSha });
-      const data = JSON.parse(content);
+      const data = parseJsonText(content);
       if (data && typeof data === 'object' && !Array.isArray(data)) {
         entries.push({ path: p, data });
       }
@@ -301,7 +302,7 @@ export async function processFriendLinkPr({
   for (const file of activeFriendFiles) {
     try {
       const { content } = await readHeadFile(api, pr, file.path);
-      const parsed = JSON.parse(content);
+      const parsed = parseJsonText(content);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         parseErrors.push(`- \`${file.path}\`: Must be a single JSON object (not an array).`);
         continue;
@@ -327,6 +328,29 @@ export async function processFriendLinkPr({
     activeFriendFiles.filter((f) => f.status === 'renamed' && f.previousPath).map((f) => f.previousPath),
   );
   const existingEntries = await loadExistingFriendsForPr(api, pr.base.sha, parsedMap, renamedFromPaths);
+
+  // Detect case-insensitive filename collisions across content/friends/ (breaks macOS/Windows clones).
+  const caseCollisions = [];
+  const lowerPathOwner = new Map();
+  for (const entry of existingEntries) {
+    const key = entry.path.toLowerCase();
+    const prev = lowerPathOwner.get(key);
+    if (prev && prev !== entry.path) {
+      caseCollisions.push(`- \`${entry.path}\` conflicts with existing file \`${prev}\` (case-insensitive filename collision).`);
+    } else {
+      lowerPathOwner.set(key, entry.path);
+    }
+  }
+  if (caseCollisions.length > 0) {
+    const comment = renderPrBlockedComment({
+      title: 'Case-insensitive filename collision detected',
+      details: caseCollisions,
+      runUrl,
+      fingerprint,
+    });
+    await api.createIssueComment(pullNumber, comment);
+    return { action: 'blocked', reason: 'case_collision' };
+  }
 
   // Validate every added/modified friend entry thoroughly.
   const entryResults = [];

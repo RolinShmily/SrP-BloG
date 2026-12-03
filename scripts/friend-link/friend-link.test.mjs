@@ -20,7 +20,9 @@ import {
   findBacklinkInHtml,
   isDirectFriendJsonPath,
   isSameSiteHost,
+  parseJsonText,
   sanitizeFileStem,
+  unwrapMarkdownUrl,
   validateFriendSchema,
 } from './validator.mjs';
 
@@ -308,6 +310,14 @@ describe('issue parsing & language detection', () => {
     assert.equal(parsed.name, '');
     assert.equal(parsed.url, 'https://example.com');
   });
+
+  test('unwraps Markdown link syntax and strips invisible zero-width/BOM characters', () => {
+    assert.equal(unwrapMarkdownUrl('`https://example.com/`'), 'https://example.com/');
+    assert.equal(unwrapMarkdownUrl('<https://example.com/friends>'), 'https://example.com/friends');
+    assert.equal(unwrapMarkdownUrl('[My Blog](https://example.com/)'), 'https://example.com/');
+    assert.equal(unwrapMarkdownUrl('\uFEFF\u200Bhttps://example.com/\u200B'), 'https://example.com/');
+    assert.deepEqual(parseJsonText('\uFEFF{"name":"BOM"}'), { name: 'BOM' });
+  });
 });
 
 describe('schema, uniqueness & host validation', () => {
@@ -429,6 +439,65 @@ describe('HTML backlink detection & URL reachability', () => {
     assert.equal(res.ok, true);
     assert.equal(res.matchedUrl, 'https://blog.srprolin.com/');
     assert.equal(res.title, 'Friends');
+  });
+
+  test('blocks cross-domain redirect hijack on backlink & private-host redirect SSRF, and retries transient 502', async () => {
+    let transientCalls = 0;
+    const mockFetch = createMockFetch({
+      'https://evil.example.com/friends': {
+        status: 200,
+        finalUrl: 'https://nitrene.fun/friends/',
+        headers: { 'content-type': 'text/html' },
+        body: '<a href="https://blog.srprolin.com/">SrP</a>',
+      },
+      'https://alice.example.com/friends': {
+        status: 200,
+        finalUrl: 'https://www.alice.example.com/friends/',
+        headers: { 'content-type': 'text/html' },
+        body: '<a href="https://blog.srprolin.com/">SrP</a>',
+      },
+      'https://ssrf.example.com/': {
+        status: 200,
+        finalUrl: 'http://127.0.0.1:8080/admin',
+        headers: { 'content-type': 'text/html' },
+      },
+      'https://flaky.example.com/': () => {
+        transientCalls += 1;
+        return new Response('ok', {
+          status: transientCalls === 1 ? 502 : 200,
+          headers: { 'content-type': 'text/html' },
+        });
+      },
+    });
+
+    const hijacked = await checkReciprocalBacklink('https://evil.example.com/friends', {
+      siteBase: SITE_BASE,
+      fetchImpl: mockFetch,
+      delayFn: async () => {},
+    });
+    assert.equal(hijacked.ok, false);
+    assert.equal(hijacked.reason, 'redirect_host_mismatch');
+
+    const sameSiteRedirect = await checkReciprocalBacklink('https://alice.example.com/friends', {
+      siteBase: SITE_BASE,
+      fetchImpl: mockFetch,
+      delayFn: async () => {},
+    });
+    assert.equal(sameSiteRedirect.ok, true);
+
+    const ssrf = await checkUrlReachability('https://ssrf.example.com/', {
+      fetchImpl: mockFetch,
+      delayFn: async () => {},
+    });
+    assert.equal(ssrf.ok, false);
+    assert.match(ssrf.error, /Redirect target/i);
+
+    const flaky = await checkUrlReachability('https://flaky.example.com/', {
+      fetchImpl: mockFetch,
+      delayFn: async () => {},
+    });
+    assert.equal(flaky.ok, true);
+    assert.equal(transientCalls, 2);
   });
 });
 
@@ -1011,5 +1080,51 @@ describe('end-to-end PR workflow (processFriendLinkPr)', () => {
     assert.equal(api.state.mergedPulls[0].opts.sha, 'fork-sha-new');
     // Fork branch must never be deleted in upstream repo.
     assert.equal(api.state.deletedRefs.length, 0);
+  });
+
+  test('blocks PR introducing case-insensitive filename collision (e.g. bob_site.json vs Bob_Site.json)', async () => {
+    const api = createMockGitHubApi({
+      filesByRef: {
+        main: {
+          'content/friends/Bob_Site.json': JSON.stringify({
+            name: 'Existing Bob',
+            url: 'https://oldbob.example.org/',
+            description: 'Existing',
+            avatar: 'https://oldbob.example.org/a.png',
+          }),
+        },
+        'head-case': {
+          'content/friends/bob_site.json': `\uFEFF${validJson}`,
+        },
+      },
+      pulls: {
+        26: {
+          number: 26,
+          state: 'open',
+          draft: false,
+          title: 'case collision',
+          head: { ref: 'case', sha: 'head-case', repo: { owner: { login: 'bob' }, name: 'SrP-BloG' } },
+          base: { ref: 'main', sha: 'main' },
+          labels: [],
+        },
+      },
+      pullFiles: {
+        26: [{ filename: 'content/friends/bob_site.json', status: 'added' }],
+      },
+    });
+    api.state.issues[26] = api.state.pulls[26];
+
+    const res = await processFriendLinkPr({
+      api,
+      eventName: 'workflow_run',
+      payload: { workflow_run: { head_sha: 'head-case', pull_requests: [{ number: 26 }] } },
+      siteBase: SITE_BASE,
+      fetchImpl: healthyFetch,
+      logger: silent,
+    });
+
+    assert.equal(res.action, 'blocked');
+    assert.equal(res.reason, 'case_collision');
+    assert.equal(api.state.mergedPulls.length, 0);
   });
 });

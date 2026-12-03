@@ -164,10 +164,12 @@ export function formatValidationChecklist(result, { lang = 'en', siteBase, fileP
         : `- ✅ **Reciprocal Backlink**: Verified (\`${result.backlinkCheck.matchedUrl}\`)`,
     );
   } else {
-    const errText =
-      isZh && result.backlinkCheck.reason === 'link_not_found'
-        ? `未在页面 HTML 的 \`<a href>\` 中找到指向 \`${siteBase}\` 的链接（若贵站为纯客户端渲染 SPA，静态校验无法执行 JS，请等待站长人工审核）`
-        : result.backlinkCheck.error;
+    let errText = result.backlinkCheck.error;
+    if (isZh && result.backlinkCheck.reason === 'link_not_found') {
+      errText = `未在页面 HTML 的 \`<a href>\` 中找到指向 \`${siteBase}\` 的链接（若贵站为纯客户端渲染 SPA，静态校验无法执行 JS，请等待站长人工审核）`;
+    } else if (isZh && result.backlinkCheck.reason === 'redirect_host_mismatch') {
+      errText = `回链页面发生了跨域名重定向（${result.backlinkCheck.error}），请提供实际承载友链的同域名页面地址`;
+    }
     lines.push(isZh ? `- ❌ **双向回链校验**：${errText}` : `- ❌ **Reciprocal Backlink**: ${errText}`);
     lines.push(...formatBacklinkDebug(result.backlinkCheck, lang));
   }

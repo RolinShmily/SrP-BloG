@@ -18,6 +18,37 @@ export function isNonEmptyString(value) {
 }
 
 /**
+ * Strips UTF-8 BOM and zero-width invisible characters frequently introduced by copy-pasting from chat/editors.
+ */
+export function stripInvisibleChars(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+}
+
+/**
+ * Parses JSON text safely after stripping an optional leading UTF-8 BOM.
+ */
+export function parseJsonText(raw) {
+  const cleaned = typeof raw === 'string' ? raw.replace(/^\uFEFF/, '') : '';
+  return JSON.parse(cleaned);
+}
+
+/**
+ * Unwraps common Markdown link wrappers in Issue form URL inputs:
+ *   `https://example.com`, <https://example.com>, [text](https://example.com)
+ */
+export function unwrapMarkdownUrl(raw) {
+  let s = stripInvisibleChars(raw);
+  if (!s) return '';
+  if ((s.startsWith('`') && s.endsWith('`')) || (s.startsWith('<') && s.endsWith('>'))) {
+    s = s.slice(1, -1).trim();
+  }
+  const mdLink = s.match(/^\[[^\]]*\]\((https?:\/\/[^\s)]+)\)$/i);
+  if (mdLink) return mdLink[1].trim();
+  return s;
+}
+
+/**
  * Decodes percent-encoded file paths returned by GitHub API (e.g. CJK filenames).
  */
 export function decodeRepoPath(filePath) {
@@ -111,11 +142,11 @@ export function extractIssueFriendData(body) {
     return '';
   };
 
-  const name = pick('站点名称', 'Site Name');
-  const url = pick('站点链接', 'Site URL');
-  const description = pick('站点描述', 'Description');
-  const avatar = pick('站点头像', 'Avatar URL');
-  const backlink = pick('回链地址', 'Backlink URL');
+  const name = stripInvisibleChars(pick('站点名称', 'Site Name'));
+  const url = unwrapMarkdownUrl(pick('站点链接', 'Site URL'));
+  const description = stripInvisibleChars(pick('站点描述', 'Description'));
+  const avatar = unwrapMarkdownUrl(pick('站点头像', 'Avatar URL'));
+  const backlink = unwrapMarkdownUrl(pick('回链地址', 'Backlink URL'));
 
   const data = { name, url, description, avatar };
   if (backlink) data.backlink = backlink;
@@ -261,11 +292,11 @@ export function validateFriendSchema(entry, {
     }
   }
 
-  const name = isNonEmptyString(entry.name) ? entry.name.trim() : '';
-  const description = isNonEmptyString(entry.description) ? entry.description.trim() : '';
-  const rawUrl = isNonEmptyString(entry.url) ? entry.url.trim() : '';
-  const rawAvatar = isNonEmptyString(entry.avatar) ? entry.avatar.trim() : '';
-  const rawBacklink = isNonEmptyString(entry.backlink) ? entry.backlink.trim() : '';
+  const name = isNonEmptyString(entry.name) ? stripInvisibleChars(entry.name) : '';
+  const description = isNonEmptyString(entry.description) ? stripInvisibleChars(entry.description) : '';
+  const rawUrl = isNonEmptyString(entry.url) ? stripInvisibleChars(entry.url) : '';
+  const rawAvatar = isNonEmptyString(entry.avatar) ? stripInvisibleChars(entry.avatar) : '';
+  const rawBacklink = isNonEmptyString(entry.backlink) ? stripInvisibleChars(entry.backlink) : '';
 
   if (name) {
     if (/[\r\n]/.test(name)) {
@@ -399,60 +430,106 @@ export function validateFriendSchema(entry, {
   };
 }
 
+function defaultDelay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isTransientHttpStatus(status) {
+  return status === 429 || (status >= 500 && status <= 599);
+}
+
 /**
- * Probes URL reachability with timeout and stream cancellation to avoid downloading large bodies.
+ * Probes URL reachability with timeout, redirect SSRF guard, one transient retry,
+ * and stream cancellation to avoid downloading large bodies.
  */
 export async function checkUrlReachability(
   url,
-  { timeoutMs = FETCH_TIMEOUT_MS, rejectHtml = false, fetchImpl = globalThis.fetch } = {},
+  {
+    timeoutMs = FETCH_TIMEOUT_MS,
+    rejectHtml = false,
+    fetchImpl = globalThis.fetch,
+    retries = 1,
+    retryDelayMs = 1500,
+    delayFn = defaultDelay,
+  } = {},
 ) {
   const parsed = parsePublicHttpUrl(url);
   if (!parsed.ok) {
     return { ok: false, url, error: `Invalid URL (${parsed.reason})` };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(parsed.href, {
-      method: 'GET',
-      redirect: 'follow',
-      headers: {
-        'user-agent': BOT_USER_AGENT,
-        accept: rejectHtml
-          ? 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
-          : 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      },
-      signal: controller.signal,
-    });
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(parsed.href, {
+        method: 'GET',
+        redirect: 'follow',
+        headers: {
+          'user-agent': BOT_USER_AGENT,
+          accept: rejectHtml
+            ? 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+            : 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+        signal: controller.signal,
+      });
 
-    const contentType = (res.headers.get('content-type') || '').toLowerCase();
-    const finalUrl = res.url || parsed.href;
+      const contentType = (res.headers.get('content-type') || '').toLowerCase();
+      const finalUrl = res.url || parsed.href;
 
-    // Release body stream without buffering megabytes of image/page content.
-    await res.body?.cancel?.().catch(() => {});
+      // Release body stream without buffering megabytes of image/page content.
+      await res.body?.cancel?.().catch(() => {});
 
-    const statusOk = res.status >= 200 && res.status < 400;
-    if (!statusOk) {
-      return { ok: false, url: parsed.href, finalUrl, status: res.status, contentType, error: `HTTP ${res.status}` };
+      const finalParsed = parsePublicHttpUrl(finalUrl);
+      if (!finalParsed.ok) {
+        return {
+          ok: false,
+          url: parsed.href,
+          finalUrl,
+          status: res.status,
+          contentType,
+          error: `Redirect target is not a valid public http(s) URL (${finalParsed.reason})`,
+        };
+      }
+
+      const statusOk = res.status >= 200 && res.status < 400;
+      if (!statusOk) {
+        if (attempt < retries && isTransientHttpStatus(res.status)) {
+          await delayFn(retryDelayMs);
+          continue;
+        }
+        const wafHint = res.status === 403 ? ' (may be blocked by WAF/bot protection)' : '';
+        return {
+          ok: false,
+          url: parsed.href,
+          finalUrl,
+          status: res.status,
+          contentType,
+          error: `HTTP ${res.status}${wafHint}`,
+        };
+      }
+      if (rejectHtml && contentType.includes('text/html')) {
+        return {
+          ok: false,
+          url: parsed.href,
+          finalUrl,
+          status: res.status,
+          contentType,
+          error: `Unexpected Content-Type '${contentType}' (expected an image, got HTML)`,
+        };
+      }
+
+      return { ok: true, url: parsed.href, finalUrl, status: res.status, contentType };
+    } catch (err) {
+      if (attempt < retries) {
+        await delayFn(retryDelayMs);
+        continue;
+      }
+      const reason = err?.name === 'AbortError' ? `Timed out after ${timeoutMs}ms` : err?.message || String(err);
+      return { ok: false, url: parsed.href, error: reason };
+    } finally {
+      clearTimeout(timer);
     }
-    if (rejectHtml && contentType.includes('text/html')) {
-      return {
-        ok: false,
-        url: parsed.href,
-        finalUrl,
-        status: res.status,
-        contentType,
-        error: `Unexpected Content-Type '${contentType}' (expected an image, got HTML)`,
-      };
-    }
-
-    return { ok: true, url: parsed.href, finalUrl, status: res.status, contentType };
-  } catch (err) {
-    const reason = err?.name === 'AbortError' ? `Timed out after ${timeoutMs}ms` : err?.message || String(err);
-    return { ok: false, url: parsed.href, error: reason };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -535,82 +612,129 @@ async function readTextWithLimit(response, maxBytes = MAX_HTML_BYTES) {
 }
 
 /**
- * Fetches `backlinkUrl` and verifies that it contains an `<a href>` link to `siteBase`.
+ * Fetches `backlinkUrl` and verifies that:
+ * 1. Any HTTP redirect stays on the same site host (prevents redirect-hijack bypasses to third-party pages).
+ * 2. The returned HTML contains a real `<a href>` link to `siteBase`.
  */
 export async function checkReciprocalBacklink(
   backlinkUrl,
-  { siteBase = DEFAULT_SITE_URL, timeoutMs = BACKLINK_TIMEOUT_MS, fetchImpl = globalThis.fetch } = {},
+  {
+    siteBase = DEFAULT_SITE_URL,
+    timeoutMs = BACKLINK_TIMEOUT_MS,
+    fetchImpl = globalThis.fetch,
+    retries = 1,
+    retryDelayMs = 1500,
+    delayFn = defaultDelay,
+  } = {},
 ) {
   const parsed = parsePublicHttpUrl(backlinkUrl);
   if (!parsed.ok) {
     return { ok: false, url: backlinkUrl, reason: 'invalid_url', error: `Invalid backlink URL (${parsed.reason})` };
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(parsed.href, {
-      method: 'GET',
-      redirect: 'follow',
-      headers: {
-        'user-agent': BOT_USER_AGENT,
-        accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      },
-      signal: controller.signal,
-    });
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(parsed.href, {
+        method: 'GET',
+        redirect: 'follow',
+        headers: {
+          'user-agent': BOT_USER_AGENT,
+          accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+        signal: controller.signal,
+      });
 
-    const finalUrl = res.url || parsed.href;
-    const contentType = res.headers.get('content-type') || '';
+      const finalUrl = res.url || parsed.href;
+      const contentType = res.headers.get('content-type') || '';
 
-    if (!res.ok) {
-      await res.body?.cancel?.().catch(() => {});
+      const finalParsed = parsePublicHttpUrl(finalUrl);
+      if (!finalParsed.ok) {
+        await res.body?.cancel?.().catch(() => {});
+        return {
+          ok: false,
+          url: parsed.href,
+          finalUrl,
+          status: res.status,
+          contentType,
+          reason: 'redirect_invalid',
+          error: `Backlink redirected to an invalid or private URL (${finalParsed.reason})`,
+        };
+      }
+
+      if (!isSameSiteHost(parsed.url.hostname, finalParsed.url.hostname)) {
+        await res.body?.cancel?.().catch(() => {});
+        return {
+          ok: false,
+          url: parsed.href,
+          finalUrl,
+          status: res.status,
+          contentType,
+          reason: 'redirect_host_mismatch',
+          error: `Backlink redirected across domains (${parsed.url.hostname} -> ${finalParsed.url.hostname})`,
+        };
+      }
+
+      if (!res.ok) {
+        await res.body?.cancel?.().catch(() => {});
+        if (attempt < retries && isTransientHttpStatus(res.status)) {
+          await delayFn(retryDelayMs);
+          continue;
+        }
+        const wafHint = res.status === 403 ? ' (may be blocked by WAF/bot protection)' : '';
+        return {
+          ok: false,
+          url: parsed.href,
+          finalUrl,
+          status: res.status,
+          contentType,
+          reason: 'http_error',
+          error: `HTTP ${res.status}${wafHint}`,
+        };
+      }
+
+      const html = await readTextWithLimit(res);
+      const title = extractHtmlTitle(html);
+      const hit = findBacklinkInHtml(html, siteBase);
+
+      if (!hit.found) {
+        return {
+          ok: false,
+          url: parsed.href,
+          finalUrl,
+          status: res.status,
+          contentType,
+          title,
+          reason: 'link_not_found',
+          error: `No <a href> link pointing to ${siteBase} found on page`,
+        };
+      }
+
       return {
-        ok: false,
-        url: parsed.href,
-        finalUrl,
-        status: res.status,
-        contentType,
-        reason: 'http_error',
-        error: `HTTP ${res.status}`,
-      };
-    }
-
-    const html = await readTextWithLimit(res);
-    const title = extractHtmlTitle(html);
-    const hit = findBacklinkInHtml(html, siteBase);
-
-    if (!hit.found) {
-      return {
-        ok: false,
+        ok: true,
         url: parsed.href,
         finalUrl,
         status: res.status,
         contentType,
         title,
-        reason: 'link_not_found',
-        error: `No <a href> link pointing to ${siteBase} found on page`,
+        matchedUrl: hit.matchedUrl,
       };
+    } catch (err) {
+      if (attempt < retries) {
+        await delayFn(retryDelayMs);
+        continue;
+      }
+      const reason = err?.name === 'AbortError' ? `Timed out after ${timeoutMs}ms` : err?.message || String(err);
+      return {
+        ok: false,
+        url: parsed.href,
+        reason: 'fetch_error',
+        error: reason,
+      };
+    } finally {
+      clearTimeout(timer);
     }
-
-    return {
-      ok: true,
-      url: parsed.href,
-      finalUrl,
-      status: res.status,
-      contentType,
-      title,
-      matchedUrl: hit.matchedUrl,
-    };
-  } catch (err) {
-    const reason = err?.name === 'AbortError' ? `Timed out after ${timeoutMs}ms` : err?.message || String(err);
-    return {
-      ok: false,
-      url: parsed.href,
-      reason: 'fetch_error',
-      error: reason,
-    };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
