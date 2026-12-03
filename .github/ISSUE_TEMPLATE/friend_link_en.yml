@@ -8,11 +8,12 @@ body:
       value: |
         ### Welcome to apply for a friend link
 
-        Please fill in your site details below. We will review and process your application shortly.
+        Please fill in your site details below. Our bot will automatically verify format, site/avatar reachability, and reciprocal backlink, then create and merge the PR once all checks pass.
 
         > **Notice**:
         > 1. Please ensure your website supports HTTPS and stays reliably online.
-        > 2. Please add our link to your site first (backlink) before applying.
+        > 2. Please add our link to your site first (your backlink page must be on the same domain as your site).
+        > 3. If validation fails, simply **edit this issue** to update fields, or comment `/recheck` after fixing your site/backlink.
 
   - type: input
     id: sitename

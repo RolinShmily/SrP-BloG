@@ -253,8 +253,8 @@ CI（`.github/workflows/`）：
 | `deploy.yml` | push `main`（忽略 `services/cms/**`） | install → lint → typecheck → sync assets → verify-content → build → `wrangler deploy` |
 | `indexnow.yml` | push `main` | build → 读取 sitemap 增量 → IndexNow 提交 → 提交 URL 记录 |
 | `cms.yml` | PR / `main` | CMS OAuth 服务测试与部署 |
-| `friend-link.yml` | PR | 友链可达性与双向链接校验 |
-| `auto-pr.yml` | 定时/手动 | 自动 PR 流程 |
+| `friend-link.yml` | Issue（`opened`/`edited`/`labeled`）与 `/recheck` 评论 | 调用 `scripts/friend-link/cli.mjs issue`：先执行格式、唯一性、可达性与双向回链校验，通过后自动建分支/PR 并合并上线 |
+| `auto-pr.yml` | PR（`pull_request_target`）与 `/recheck` 评论 | 调用 `scripts/friend-link/cli.mjs pr`：在受信任默认分支下校验友链 PR，满足纯新增单文件等安全门禁后自动合并并触发部署 |
 
 必需的仓库 Secrets：`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；CMS 额外需要 `CMS_GITHUB_CLIENT_ID`、`CMS_GITHUB_CLIENT_SECRET`。
 

@@ -18,6 +18,8 @@
 | `pnpm pagefind` | `tsx scripts/build-pagefind.ts` | 重建搜索索引 |
 | `pnpm generate-og-image` | `tsx scripts/generate-og-image.ts` | 生成站点/文章社交卡片 |
 | `pnpm new-post -- <slug>` | `node scripts/new-post.js <slug>` | 创建草稿文章目录 |
+| `pnpm friend-link:check -- <file>` | `node scripts/friend-link/cli.mjs check <file>` | 本地校验指定（或全部）友链 JSON 的格式、可达性与回链 |
+| `pnpm friend-link:test` | `node --test scripts/friend-link/friend-link.test.mjs` | 运行友链自动化 Issue/PR 逻辑单元测试 |
 
 脚本可接受目录参数的情况：
 
@@ -44,6 +46,7 @@ tsx scripts/verify-seo.ts build/client
 | `CLOUDFLARE_ACCOUNT_ID` | `deploy.yml`、`cms.yml` | Cloudflare 账户 |
 | `CMS_GITHUB_CLIENT_ID` | `cms.yml` | Sveltia CMS OAuth App |
 | `CMS_GITHUB_CLIENT_SECRET` | `cms.yml` | Sveltia CMS OAuth App |
+| `PAT`（可选） | `friend-link.yml`、`auto-pr.yml` | 友链自动合并优先使用的 Token（尤其用于 Fork PR）；缺失或过期时自动降级到 `GITHUB_TOKEN` 并通过 `workflow_dispatch` 触发 `deploy.yml` |
 
 ### 2.3 站长平台与 IndexNow
 
@@ -179,6 +182,7 @@ IndexNow key 是公开验证值，不是密钥；对应文件必须随站点发�
 | 设计令牌 | [`src/styles/globals.css`](../src/styles/globals.css) |
 | 字体变量 | [`src/styles/fonts.css`](../src/styles/fonts.css) |
 | 构建脚本 | [`scripts/`](../scripts/) |
+| 友链自动化脚本 | [`scripts/friend-link/`](../scripts/friend-link/) |
 | 部署配置 | [`wrangler.jsonc`](../wrangler.jsonc) |
 | CI | [`.github/workflows/`](../.github/workflows/) |
 
