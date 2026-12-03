@@ -18,4 +18,8 @@ jobs:
     if: github.event.pull_request.state == 'open'
     steps:
       - name: Signal trusted friend-link PR validator
-        run: echo "Queued friend-link validation for PR #${{ github.event.pull_request.number }} (${{ github.event.pull_request.head.sha }})"
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf 'Queued friend-link validation for PR #%s (%s)\n' "$PR_NUMBER" "$HEAD_SHA"
