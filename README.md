@@ -198,7 +198,7 @@ When taking over an existing Worker, keep its actual name in `wrangler.toml`.
 
 ## 🤝 Friend Links
 
-Create `content/friends/<your-site>.json` and submit a Pull Request. GitHub Actions will automatically validate URL accessibility and bidirectional backlinks:
+Apply via the [Friend Link Issue template](https://github.com/RolinShmily/SrP-BloG/issues/new/choose) (GitHub Actions automatically validates format, reachability, and reciprocal backlink, then opens a PR for maintainer review), or directly open a PR adding `content/friends/<your-site>.json`:
 ```json
 {
   "name": "Site Name",

@@ -202,7 +202,7 @@ npm run db:migrate:list             # 查看迁移状态
 
 ## 🤝 友链申请
 
-在 `content/friends/<站点名>.json` 下新增单对象文件后提交 PR，GitHub Actions 将自动完成可达性与双向链接校验：
+推荐使用[友链申请 Issue 模板](https://github.com/RolinShmily/SrP-BloG/issues/new/choose)提交（GitHub Actions 会自动校验格式、可达性与双向回链，通过后自动创建 PR 待站长人工合并），或直接提 PR 在 `content/friends/<站点名>.json` 新增单对象文件：
 
 ```json
 {

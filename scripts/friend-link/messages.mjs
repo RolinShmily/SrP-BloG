@@ -19,7 +19,7 @@ export function extractLastFingerprint(comments) {
 }
 
 /**
- * Computes exact label additions & removals from one or more validation results.
+ * Computes exact label additions & removals from validation result(s).
  */
 export function computeValidationLabels(results) {
   const list = Array.isArray(results) ? results : [results];
@@ -118,7 +118,6 @@ export function formatValidationChecklist(result, { lang = 'en', siteBase, fileP
     lines.push(`#### \`${filePath}\``);
   }
 
-  // 1. Format & uniqueness
   if (result.schema.ok) {
     lines.push(isZh ? '- ✅ **格式与唯一性校验**：通过' : '- ✅ **Format & Uniqueness**: Passed');
   } else {
@@ -126,7 +125,6 @@ export function formatValidationChecklist(result, { lang = 'en', siteBase, fileP
     lines.push(...formatSchemaErrors(result.schema.errors, lang));
   }
 
-  // 2. Site URL reachability
   if (result.siteCheck.ok) {
     lines.push(
       isZh
@@ -141,7 +139,6 @@ export function formatValidationChecklist(result, { lang = 'en', siteBase, fileP
     );
   }
 
-  // 3. Avatar URL reachability
   if (result.avatarCheck.ok) {
     lines.push(
       isZh
@@ -156,7 +153,6 @@ export function formatValidationChecklist(result, { lang = 'en', siteBase, fileP
     );
   }
 
-  // 4. Reciprocal backlink
   if (result.backlinkCheck.ok) {
     lines.push(
       isZh
@@ -204,75 +200,65 @@ export function renderIssueFailedComment({ result, lang, siteBase, runUrl, finge
   return `${header}\n\n${checklist}\n${guide}${formatFooter({ lang, runUrl, fingerprint })}`;
 }
 
-export function renderIssueMergedComment({ pr, filePath, result, mergeResult, lang, siteBase, runUrl, fingerprint }) {
+export function renderGeneratedPrBody({ issueNumber, filePath, result, lang, siteBase }) {
   const isZh = lang === 'zh';
   const checklist = formatValidationChecklist(result, { lang, siteBase });
-  const deployNote = mergeResult.mergedBy === 'pat' || mergeResult.deployDispatched
-    ? isZh
-      ? '站点构建与部署已自动触发，稍后即可在友链页查看。'
-      : 'Site build and deployment have been triggered automatically; your link will appear shortly.'
-    : isZh
-      ? '已合并到主分支，将在下次站点部署时上线。'
-      : 'Merged into the main branch; it will go live on the next site deployment.';
-
-  const body = isZh
-    ? [
-        '🎉 **友链校验全部通过，已自动合并上线！**',
-        '',
-        checklist,
-        '',
-        `- 生成文件：\`${filePath}\``,
-        `- 关联 PR：#${pr.number}（[查看 PR](${pr.html_url})）`,
-        `- ${deployNote}`,
-      ].join('\n')
-    : [
-        '🎉 **All friend link checks passed — automatically merged!**',
-        '',
-        checklist,
-        '',
-        `- File created: \`${filePath}\``,
-        `- Pull Request: #${pr.number} ([View PR](${pr.html_url}))`,
-        `- ${deployNote}`,
-      ].join('\n');
-
-  return `${body}${formatFooter({ lang, runUrl, fingerprint })}`;
+  if (isZh) {
+    return [
+      `Closes #${issueNumber}`,
+      '',
+      `由 Issue #${issueNumber} 自动校验通过后生成的友链申请 PR。`,
+      '',
+      `### 自动校验结果（\`${filePath}\`）`,
+      '',
+      checklist,
+      '',
+      '> 全部自动化检查已通过，请站长审阅后手动合并。',
+    ].join('\n');
+  }
+  return [
+    `Closes #${issueNumber}`,
+    '',
+    `Automated friend link Pull Request generated from issue #${issueNumber} after passing all validation checks.`,
+    '',
+    `### Automated Validation Summary (\`${filePath}\`)`,
+    '',
+    checklist,
+    '',
+    '> All automated checks passed. Ready for manual review and merge by the site owner.',
+  ].join('\n');
 }
 
-export function renderIssuePendingManualMergeComment({
-  pr,
-  filePath,
-  result,
-  mergeResult,
-  lang,
-  siteBase,
-  runUrl,
-  fingerprint,
-}) {
+export function renderIssuePrReadyComment({ pr, filePath, updatedExistingPr, result, lang, siteBase, runUrl, fingerprint }) {
   const isZh = lang === 'zh';
   const checklist = formatValidationChecklist(result, { lang, siteBase });
 
+  const title = isZh
+    ? updatedExistingPr
+      ? '✅ **友链校验全部通过，已更新对应 PR，等待站长人工合并**'
+      : '✅ **友链校验全部通过，已自动创建 PR，等待站长人工合并**'
+    : updatedExistingPr
+      ? '✅ **All friend link checks passed — PR updated, awaiting manual merge**'
+      : '✅ **All friend link checks passed — PR created, awaiting manual merge**';
+
   const body = isZh
     ? [
-        '✅ **友链校验全部通过，PR 已自动创建，等待站长人工合并**',
+        title,
         '',
         checklist,
         '',
         `- 生成文件：\`${filePath}\``,
         `- 关联 PR：#${pr.number}（[查看 PR](${pr.html_url})）`,
-        `- 自动合并未完成原因：\`${mergeResult.error}\``,
-        '',
-        '> 站长可在上述 PR 页面确认并一键合并（如需自动合并生效，请检查仓库 Actions 权限或 PAT 配置）。',
+        '- 站长人工合并该 PR 后，站点会自动构建部署上线，并自动关闭本 Issue。',
       ].join('\n')
     : [
-        '✅ **All friend link checks passed — PR created, awaiting manual merge**',
+        title,
         '',
         checklist,
         '',
-        `- File created: \`${filePath}\``,
+        `- File: \`${filePath}\``,
         `- Pull Request: #${pr.number} ([View PR](${pr.html_url}))`,
-        `- Auto-merge could not complete: \`${mergeResult.error}\``,
-        '',
-        '> The site owner can review and merge the PR manually.',
+        '- Once the site owner reviews and merges the PR, the site will rebuild and deploy automatically.',
       ].join('\n');
 
   return `${body}${formatFooter({ lang, runUrl, fingerprint })}`;
@@ -306,62 +292,4 @@ export function renderIssueFallbackComment({ friendData, filePath, error, lang, 
       ].join('\n');
 
   return `${body}${formatFooter({ lang, runUrl, fingerprint })}`;
-}
-
-export function renderPrValidationComment({
-  entries,
-  allPassed,
-  autoMergeGate,
-  mergeResult,
-  siteBase,
-  runUrl,
-  fingerprint,
-}) {
-  const sections = entries.map(({ path, result }) =>
-    formatValidationChecklist(result, { lang: 'en', siteBase, filePath: entries.length > 1 ? path : undefined }),
-  );
-
-  let headline;
-  let extra = [];
-
-  if (!allPassed) {
-    headline = '⚠️ **Friend link automated validation failed**';
-    extra = [
-      '',
-      'Please update your JSON file and push to this branch, or reply with `/recheck` after fixing your site/backlink.',
-    ];
-  } else if (mergeResult?.merged) {
-    headline = '🎉 **All friend link checks passed — automatically merged!**';
-    const deployNote =
-      mergeResult.mergedBy === 'pat' || mergeResult.deployDispatched
-        ? 'Site build and deployment have been triggered automatically.'
-        : 'Merged into the main branch; it will go live on the next site deployment.';
-    extra = ['', deployNote];
-  } else if (autoMergeGate.allowed && mergeResult && !mergeResult.merged) {
-    headline = '✅ **All friend link checks passed — awaiting manual merge**';
-    extra = [
-      '',
-      `Auto-merge could not complete: \`${mergeResult.error}\``,
-      '',
-      '> If the error is `Resource not accessible by integration`, configure repository Actions permissions or an optional `PAT` secret, or merge this PR manually.',
-    ];
-  } else {
-    headline = '✅ **All friend link checks passed — awaiting manual merge**';
-    extra = [
-      '',
-      `Auto-merge skipped: ${autoMergeGate.reason}`,
-    ];
-  }
-
-  const extraBlock = extra.length > 0 ? `\n${extra.join('\n')}` : '';
-  return `${headline}\n\n${sections.join('\n\n')}${extraBlock}${formatFooter({
-    lang: 'en',
-    runUrl,
-    fingerprint,
-  })}`;
-}
-
-export function renderPrBlockedComment({ title, details, runUrl, fingerprint }) {
-  const body = [`⛔ **${title}**`, '', ...details].join('\n');
-  return `${body}${formatFooter({ lang: 'en', runUrl, fingerprint })}`;
 }

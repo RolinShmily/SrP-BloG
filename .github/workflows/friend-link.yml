@@ -14,7 +14,6 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
-  actions: write
 
 jobs:
   process-issue:
@@ -37,7 +36,7 @@ jobs:
         )
       )
     steps:
-      - name: Checkout trusted default branch
+      - name: Checkout default branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -47,9 +46,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Validate Issue and auto-create/merge PR
+      - name: Validate Issue and create PR for manual review
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Optional PAT for auto-merge; falls back to GITHUB_TOKEN (+ deploy workflow_dispatch) if absent or expired.
-          MERGE_TOKEN: ${{ secrets.PAT }}
         run: node scripts/friend-link/cli.mjs issue

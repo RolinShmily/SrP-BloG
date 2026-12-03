@@ -37,16 +37,6 @@ export class GitHubApi {
     this.fetch = fetchImpl;
   }
 
-  withToken(token) {
-    return new GitHubApi({
-      token,
-      owner: this.owner,
-      repo: this.repo,
-      apiBase: this.apiBase,
-      fetchImpl: this.fetch,
-    });
-  }
-
   async request(method, apiPath, { query, body } = {}) {
     const url = new URL(`${this.apiBase}${apiPath}`);
     if (query) {
@@ -122,16 +112,6 @@ export class GitHubApi {
     return this.request('POST', `/repos/${this.owner}/${this.repo}/git/refs`, {
       body: { ref, sha },
     });
-  }
-
-  async deleteRef(ref) {
-    try {
-      await this.request('DELETE', `/repos/${this.owner}/${this.repo}/git/refs/${ref}`);
-      return true;
-    } catch (err) {
-      if (err?.status === 404 || err?.status === 422) return false;
-      throw err;
-    }
   }
 
   getContent(filePath, { ref, owner = this.owner, repo = this.repo } = {}) {
@@ -272,26 +252,5 @@ export class GitHubApi {
     return this.request('PATCH', `/repos/${this.owner}/${this.repo}/pulls/${pullNumber}`, {
       body: patch,
     });
-  }
-
-  mergePull(pullNumber, { sha, mergeMethod = 'squash', commitTitle, commitMessage } = {}) {
-    return this.request('PUT', `/repos/${this.owner}/${this.repo}/pulls/${pullNumber}/merge`, {
-      body: {
-        merge_method: mergeMethod,
-        ...(sha ? { sha } : {}),
-        ...(commitTitle ? { commit_title: commitTitle } : {}),
-        ...(commitMessage ? { commit_message: commitMessage } : {}),
-      },
-    });
-  }
-
-  // --- Actions ---
-
-  dispatchWorkflow(workflowFile, ref) {
-    return this.request(
-      'POST',
-      `/repos/${this.owner}/${this.repo}/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`,
-      { body: { ref } },
-    );
   }
 }

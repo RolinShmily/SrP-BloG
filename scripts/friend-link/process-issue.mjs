@@ -6,14 +6,13 @@ import {
   RECHECK_COMMAND_RE,
   TRUSTED_ASSOCIATIONS,
 } from './constants.mjs';
-import { mergeValidatedPullRequest } from './merge.mjs';
 import {
   computeValidationLabels,
   extractLastFingerprint,
+  renderGeneratedPrBody,
   renderIssueFailedComment,
   renderIssueFallbackComment,
-  renderIssueMergedComment,
-  renderIssuePendingManualMergeComment,
+  renderIssuePrReadyComment,
 } from './messages.mjs';
 import {
   computeFingerprint,
@@ -81,13 +80,14 @@ export function resolveUniqueFriendFilePath(siteName, issueNumber, existingFileN
 
 /**
  * Processes a friend-link Issue event (`issues: opened|edited|labeled` or `issue_comment: /recheck`).
+ * Runs full automated validation first; only creates/updates a PR once all checks pass,
+ * leaving final review and merge to the site owner.
  */
 export async function processFriendLinkIssue({
   api,
   eventName,
   payload,
   siteBase = DEFAULT_SITE_URL,
-  mergeToken = '',
   runUrl = '',
   fetchImpl = globalThis.fetch,
   logger = console,
@@ -98,7 +98,6 @@ export async function processFriendLinkIssue({
     return { action: 'skipped', reason: 'no_issue' };
   }
 
-  // Ignore PR comments in the issue workflow (PR comments are handled by process-pr).
   if (issuePayload.pull_request) {
     logger.info('[issue] Event belongs to a Pull Request, not an Issue. Skipping.');
     return { action: 'skipped', reason: 'is_pull_request' };
@@ -155,7 +154,7 @@ export async function processFriendLinkIssue({
   const friendData = extractIssueFriendData(issue.body || '');
 
   // Deduplicate simultaneous `opened` + `labeled` triggers for identical issue body.
-  // Explicit `/recheck` always bypasses fingerprint dedup because external website/backlink may have changed.
+  // Explicit `/recheck` bypasses fingerprint dedup because external website/backlink may have changed.
   const fingerprint = computeFingerprint({ issueNumber, body: issue.body || '' });
   if (!isRecheck) {
     const comments = await api.listIssueComments(issueNumber);
@@ -190,11 +189,10 @@ export async function processFriendLinkIssue({
     return { action: 'validation_failed', result };
   }
 
-  // Validation passed -> create/update branch, commit JSON, open/reuse PR, then auto-merge.
+  // Validation passed -> create/update branch, commit JSON, create/update PR for manual review & merge.
   const openPr = existingPrs.find((p) => p.state === 'open') || null;
   const canonicalJson = formatFriendJson(result.normalized);
 
-  // Determine target file path: reuse existing open PR's friend file if present, else pick a unique path.
   let filePath = resolveUniqueFriendFilePath(result.normalized.name, issueNumber, existingFileNames);
   if (openPr) {
     const openPrFiles = await api.listPullFiles(openPr.number);
@@ -211,7 +209,6 @@ export async function processFriendLinkIssue({
     try {
       await api.createRef(`refs/heads/${branchName}`, baseSha);
     } catch (err) {
-      // 422 "Reference already exists" is expected when retrying an existing open PR.
       if (err?.status !== 422) throw err;
     }
 
@@ -227,91 +224,54 @@ export async function processFriendLinkIssue({
       if (err?.status !== 404) throw err;
     }
 
-    let headSha;
     if (shouldCommit) {
-      const commitRes = await api.createOrUpdateFile({
+      await api.createOrUpdateFile({
         path: filePath,
         message: `feat(friends): add ${result.normalized.name} via #${issueNumber}`,
         content: canonicalJson,
         branch: branchName,
         sha: existingFileSha,
       });
-      headSha = commitRes?.commit?.sha;
     }
+
+    const prTitle = `friend: ${result.normalized.name}`;
+    const prBody = renderGeneratedPrBody({ issueNumber, filePath, result, lang, siteBase });
 
     let pr = openPr;
     if (!pr) {
-      const prBody =
-        lang === 'en'
-          ? `Closes #${issueNumber}\n\nAutomated friend link Pull Request created from issue #${issueNumber} after passing all validation checks.`
-          : `Closes #${issueNumber}\n\n由 Issue #${issueNumber} 通过全部自动校验后生成的友链申请 PR。`;
-
       pr = await api.createPull({
-        title: `friend: ${result.normalized.name}`,
+        title: prTitle,
         head: branchName,
         base: defaultBranch,
         body: prBody,
       });
-    } else if (pr.title !== `friend: ${result.normalized.name}`) {
-      pr = await api.updatePull(pr.number, { title: `friend: ${result.normalized.name}` });
+    } else {
+      pr = await api.updatePull(pr.number, { title: prTitle, body: prBody });
     }
 
-    if (!headSha) {
-      const freshPr = await api.getPull(pr.number);
-      headSha = freshPr.head.sha;
-    }
-
-    // Apply full passing labels to the PR for clear auditability.
+    // Apply full passing labels to the PR so the maintainer sees all checks passed at a glance.
     await api.syncLabels(pr.number, labelPlan);
 
-    // Attempt auto-merge with atomic headSha guard.
-    const mergeResult = await mergeValidatedPullRequest({
-      api,
-      mergeToken,
-      pullNumber: pr.number,
-      headSha,
-      defaultBranch,
-      commitTitle: `feat(friends): add ${result.normalized.name} (#${pr.number})`,
-      commitMessage: `Closes #${issueNumber}`,
-      deleteBranchRef: branchName,
-      logger,
-    });
-
-    if (mergeResult.merged) {
-      const comment = renderIssueMergedComment({
-        pr,
-        filePath,
-        result,
-        mergeResult,
-        lang,
-        siteBase,
-        runUrl,
-        fingerprint,
-      });
-      await api.createIssueComment(issueNumber, comment);
-      logger.info(`[issue #${issueNumber}] Created and auto-merged PR #${pr.number}.`);
-      return { action: 'merged', prNumber: pr.number, filePath, mergeResult };
-    }
-
-    const pendingComment = renderIssuePendingManualMergeComment({
+    const comment = renderIssuePrReadyComment({
       pr,
       filePath,
+      updatedExistingPr: Boolean(openPr),
       result,
-      mergeResult,
       lang,
       siteBase,
       runUrl,
       fingerprint,
     });
-    await api.createIssueComment(issueNumber, pendingComment);
-    await api.createIssueComment(
-      pr.number,
-      `✅ All automated friend link checks passed (from #${issueNumber}), but auto-merge failed: \`${mergeResult.error}\`.\n\nPlease review and merge manually.`,
-    );
-    logger.warn(`[issue #${issueNumber}] Created PR #${pr.number}, but auto-merge failed: ${mergeResult.error}`);
-    return { action: 'pr_created_manual_merge', prNumber: pr.number, filePath, mergeResult };
+    await api.createIssueComment(issueNumber, comment);
+
+    logger.info(`[issue #${issueNumber}] ${openPr ? 'Updated' : 'Created'} PR #${pr.number} for manual merge.`);
+    return {
+      action: openPr ? 'pr_updated' : 'pr_created',
+      prNumber: pr.number,
+      filePath,
+    };
   } catch (err) {
-    logger.error(`[issue #${issueNumber}] Failed to create PR: ${err?.message || err}`);
+    logger.error(`[issue #${issueNumber}] Failed to create/update PR: ${err?.message || err}`);
     const fallbackComment = renderIssueFallbackComment({
       friendData: result.normalized,
       filePath,

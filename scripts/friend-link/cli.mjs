@@ -5,7 +5,6 @@ import { FRIENDS_DIR, FRIENDS_DIR_NAME, readLocalSiteUrl } from './constants.mjs
 import { GitHubApi } from './github-api.mjs';
 import { formatValidationChecklist } from './messages.mjs';
 import { processFriendLinkIssue } from './process-issue.mjs';
-import { processFriendLinkPr } from './process-pr.mjs';
 import { parseJsonText, validateFriendEntry } from './validator.mjs';
 
 function parseRepoSlug(slug) {
@@ -102,8 +101,8 @@ export async function main(argv = process.argv.slice(2)) {
     return;
   }
 
-  if (command !== 'issue' && command !== 'pr') {
-    console.error('Usage: node scripts/friend-link/cli.mjs <issue|pr|check [file...]>');
+  if (command !== 'issue') {
+    console.error('Usage: node scripts/friend-link/cli.mjs <issue|check [file...]>');
     process.exitCode = 1;
     return;
   }
@@ -116,32 +115,18 @@ export async function main(argv = process.argv.slice(2)) {
   const eventName = process.env.GITHUB_EVENT_NAME || '';
   const payload = readEventPayload();
   const siteBase = readLocalSiteUrl(process.cwd());
-  const mergeToken = process.env.MERGE_TOKEN || '';
   const runUrl = buildRunUrl();
 
   const api = new GitHubApi({ token, owner, repo });
 
-  if (command === 'issue') {
-    const outcome = await processFriendLinkIssue({
-      api,
-      eventName,
-      payload,
-      siteBase,
-      mergeToken,
-      runUrl,
-    });
-    console.log('[friend-link:issue] outcome:', JSON.stringify({ action: outcome.action, reason: outcome.reason }));
-  } else {
-    const outcome = await processFriendLinkPr({
-      api,
-      eventName,
-      payload,
-      siteBase,
-      mergeToken,
-      runUrl,
-    });
-    console.log('[friend-link:pr] outcome:', JSON.stringify({ action: outcome.action, reason: outcome.reason }));
-  }
+  const outcome = await processFriendLinkIssue({
+    api,
+    eventName,
+    payload,
+    siteBase,
+    runUrl,
+  });
+  console.log('[friend-link:issue] outcome:', JSON.stringify({ action: outcome.action, reason: outcome.reason }));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

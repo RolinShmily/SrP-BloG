@@ -5,7 +5,6 @@ export const FRIENDS_DIR = 'content/friends/';
 export const FRIENDS_DIR_NAME = 'content/friends';
 export const SITE_CONFIG_FILE = 'src/config/site.ts';
 export const DEFAULT_SITE_URL = 'https://blog.srprolin.com';
-export const DEPLOY_WORKFLOW_FILE = 'deploy.yml';
 
 export const REQUIRED_FIELDS = Object.freeze(['name', 'url', 'description', 'avatar']);
 export const ALLOWED_FIELDS = new Set(['name', 'url', 'description', 'avatar', 'backlink']);

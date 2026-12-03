@@ -8,7 +8,7 @@ body:
       value: |
         ### Welcome to apply for a friend link
 
-        Please fill in your site details below. Our bot will automatically verify format, site/avatar reachability, and reciprocal backlink, then create and merge the PR once all checks pass.
+        Please fill in your site details below. Our bot will automatically verify format, site/avatar reachability, and reciprocal backlink, then create a PR for manual review and merge once all checks pass.
 
         > **Notice**:
         > 1. Please ensure your website supports HTTPS and stays reliably online.
