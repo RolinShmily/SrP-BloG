@@ -219,3 +219,4 @@ Other ways to contribute (article corrections, code and UI improvements) and the
 - **Original posts & media** (`content/**` and original site media under `public/`): **[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)**. Site name, domain, avatar and brand marks are not covered by MIT.
 - **Third-party code & distributed assets** (adapted `sveltia-cms-auth`, OFL-1.1 web fonts and Pagefind runtime): see **[THIRD_PARTY_NOTICES](./THIRD_PARTY_NOTICES)**.
 - **Design references** (UI inspiration only, no source copied): [cworld1/astro-theme-pure](https://github.com/cworld1/astro-theme-pure) (Apache-2.0), [Dancncn/DansBlog](https://github.com/Dancncn/DansBlog) (MIT), [antfu/antfu.me](https://github.com/antfu/antfu.me) (MIT).
+
