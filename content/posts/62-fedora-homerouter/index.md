@@ -72,7 +72,9 @@ nmcli connection up br-lan-port2
 在此之后两个网口就都被确认成LAN口了，而nmcli看到的只是聚合后的虚拟网桥br-lan，方便管理。
 
 # DNSmasq进行dhcp与dns配置
+
 > 如果需要webui面板可以看后面的pi-hole，而不用安装dnsmasq
+
 ```zsh
 # 将默认配置备份
 sudo mv /etc/dnsmasq.conf /etc/dnsmasq.conf.bak
@@ -175,6 +177,7 @@ sudo firewall-cmd --reload
 ```
 
 # 关闭WiFi省电模式
+
 ```zsh
 # 创建 NetworkManager 全局默认配置片段（优先级低于单连接显式配置）：
 sudo tee /etc/NetworkManager/conf.d/wifi-powersave-off.conf <<'EOF'
@@ -209,9 +212,11 @@ sudo firewall-cmd --permanent --zone=internal --add-service=cockpit
 ```
 
 # Pi-Hole
+
 - [Pi-Hole——Network-wide Ad Blocking](https://pi-hole.net/)
 
 这是一个提供DNS/DHCP服务的WebUI面板，可以替代dnsmasq的功能：
+
 ```zsh
 # 备份dnsmasq配置（如果有的话）
 sudo mv /etc/dnsmasq.conf /etc/dnsmasq.conf.bak2
@@ -233,7 +238,9 @@ sudo firewall-cmd --permanent --zone=internal --add-service=dhcp
 sudo firewall-cmd --permanent --zone=internal --add-service=http
 sudo firewall-cmd --reload
 ```
+
 随后进入`http://192.168.22.1/admin`进入面板，访问`setting->dhcp`然后填写上文dnsmasq配置文件的内容，最后应用即可。
+
 # SELinux
 
 Fedora默认是启用这么一个兜底的安全策略方式的，它相比于过去chmod赋予文件、用户(组)权限的方式，解决了进程被攻破接管后，利用进程身份进行破坏的安全漏洞。
@@ -324,6 +331,25 @@ PS：
 systemctl --user restart gnome-remote-desktop.service
 ```
 
+## Polkit认证问题
+
+在成功rdp登录之后，经常会遇到一系列的认证弹窗，这时，我们只需要添加一项规则即可避免这个问题：
+
+```zsh
+sudo vim /etc/polkit-1/rules.d/49-fwupd-refresh-remote.rules
+```
+
+```zsh
+// 允许本机用户免密刷新 fwupd 远端元数据(gnome-software 后台服务,在无会话绑定的 RDP 远程会话中会被要求 auth_admin 并无限重试)
+// 注意替换<user-name>
+polkit.addRule(function(action, subject) {
+    if (action.id === "org.freedesktop. fwupd.refresh-remote" &&
+        subject.user === "<user-name>") {
+        return polkit.Result.YES;
+    }
+});
+```
+
 # SMB文件共享 | samba
 
 ```zsh
@@ -392,6 +418,7 @@ sudo headscale nodes approve-routes --identifier 1 --routes 192.168.22.0/24
 # Mihomo
 
 在Pi-Hole中可以把DNS改成本地Mihomo代理的DNS服务器，例如**127.0.0.1#2053**，然后取消掉最开始加的那个路由规则：
+
 ```zsh
 # 关闭最开始的路由规则
 sudo nmcli connection modify br-lan -ipv4.routing-rules "priority 100 iif br-lan table 254"
@@ -433,11 +460,13 @@ sudo firewall-cmd --reload
 ```
 
 # 电源管理、禁用挂起、睡眠、休眠
+
 由于我们这台Fedora是准备做家庭路由服务器的，一般来说24h持续运行，所以需要在电源管理中关闭所有的自动休眠类选项；
 
 需要区分在未登录界面时所停留的是GDM界面，以及登录Gnome后的桌面环境，是两套不同的电源管理;
 
 但通过systemd直接屏蔽电源服务，可以非常快速屏蔽掉GDM和Gnome的默认定时发起的自动休眠请求：
+
 ```zsh
 # 屏蔽电源管理请求
 sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
