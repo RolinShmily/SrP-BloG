@@ -337,17 +337,22 @@ systemctl --user restart gnome-remote-desktop.service
 
 ```zsh
 sudo vim /etc/polkit-1/rules.d/49-fwupd-refresh-remote.rules
+# 允许本机用户免密刷新 fwupd 远端元数据(gnome-software 后台服务,在无会话绑定的 RDP 远程会话中会被要求 auth_admin 并无限重试)
+# 注意替换<user-name>
 ```
 
 ```zsh
-// 允许本机用户免密刷新 fwupd 远端元数据(gnome-software 后台服务,在无会话绑定的 RDP 远程会话中会被要求 auth_admin 并无限重试)
-// 注意替换<user-name>
 polkit.addRule(function(action, subject) {
     if (action.id === "org.freedesktop. fwupd.refresh-remote" &&
         subject.user === "<user-name>") {
         return polkit.Result.YES;
     }
 });
+```
+
+```zsh
+# 重启以应用
+sudo systemctl reload polkit
 ```
 
 # SMB文件共享 | samba
