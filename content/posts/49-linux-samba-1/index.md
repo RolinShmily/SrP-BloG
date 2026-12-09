@@ -64,6 +64,22 @@ sudo nano /etc/samba/smb.conf
 sudo systemctl restart smbd nmbd
 ```
 
+## 安全写法
+
+```zsh
+[data]
+    comment = SATA Data Disk
+    path = /data
+    valid users = <username>
+    force user = <username>
+    force group = <groupname>
+    browseable = Yes
+    read only = No
+    guest ok = No
+    create mask = 0644
+    directory mask = 0755
+```
+
 # 如何在Windows中访问？
 
 只需`win+r`打开运行窗/文件资源管理器，地址栏输入`\<ipaddress>\root`(<ipaddress>替换为ipv4地址)
