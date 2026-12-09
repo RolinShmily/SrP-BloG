@@ -115,6 +115,8 @@ UUID=abcdefgh-abcd-efgh-dcba-abcdefghijklm /data/sata ext4 defaults,noatime,nofa
 sudo systemctl daemon-reload
 # 进行挂载
 sudo mount -a
+# 检验是否挂载成功
+df -h /data/sata
 # 没问题后转移所属权
 sudo chown -R $USER:$USER /data/sata
 ```
