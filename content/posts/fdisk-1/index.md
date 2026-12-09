@@ -14,6 +14,7 @@ draft: false
 ---
 
 # lsblk查看磁盘
+
 ```zsh
 # 查看磁盘
 ➜ lsblk
@@ -27,8 +28,11 @@ nvme0n1     259:0    0 238.5G  0 disk
 └─nvme0n1p3 259:3    0 235.9G  0 part /home
                                   /
 ```
+
 可以看到这个**sda**就是Linux识别到的临时磁盘了，它有一个默认分区**sda1**，是因为这是一个NTFS签名的Windows二手磁盘，那么接下来就需要进行重分区+格式化磁盘。
+
 # fdisk分区
+
 ```zsh
 # 确认详细信息
 ➜ sudo fdisk -l
@@ -64,6 +68,7 @@ The partition table has been altered.
 Calling ioctl() to re-read partition table.
 Syncing disks.
 ```
+
 ```zsh
 # 可以看到已经变成了Linux filesystem
 ➜ sudo fdisk -l /dev/sda
@@ -76,8 +81,11 @@ Device     Start        End    Sectors   Size Type
 NAME FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
 sda1
 ```
+
 下一步需要格式化**sda1**并设置文件系统为**ext4**。
+
 # 格式化为ext4
+
 ```zsh
 # 格式化，并设置卷标为 sata
 sudo mkfs.ext4 -m 0 -L sata /dev/sda1
@@ -86,7 +94,9 @@ sudo mkfs.ext4 -m 0 -L sata /dev/sda1
 NAME FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
 sda1 ext4   1.0   sata  abcdefgh-abcd-efgh-dcba-abcdefghijklm
 ```
+
 # 挂载分区到/data
+
 ```zsh
 # 创建新目录用于挂载新分区
 sudo mkdir -p /data/sata
@@ -95,9 +105,11 @@ sudo blkid -s UUID -o value /dev/sda1
 # 编辑持久配置文件，避免临时挂载
 sudo nano /etc/fstab
 # 在最后一行新添
-UUID=abcdefgh-abcd-efgh-dcba-abcdefghijklm /data/sata defaults,noatime,nofail 0 2
+UUID=abcdefgh-abcd-efgh-dcba-abcdefghijklm /data/sata ext4 defaults,noatime,nofail 0 2
 ```
+
 # 守护进程重载与挂载测试
+
 ```zsh
 # 重载守护进程
 sudo systemctl daemon-reload
