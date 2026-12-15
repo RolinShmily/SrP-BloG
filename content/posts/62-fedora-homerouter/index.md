@@ -71,6 +71,21 @@ nmcli connection up br-lan-port2
 
 在此之后两个网口就都被确认成LAN口了，而nmcli看到的只是聚合后的虚拟网桥br-lan，方便管理。
 
+## Wan-ETH上游上网
+
+上面的配置中将仅有的两个网口合并到`br-lan` 里，这里我们可以选择把其中一个网口作为`WAN` 用于有线上网，我这里选择将`enp1s0` 作为备用的有线WAN口：
+
+```zsh
+# 从br-lan中移除enp1s0，并清除port1的配置
+sudo nmcli con delete br-lan-port1
+# 为enp1s0建立有线WAN
+sudo nmcli con add type ethernet con-name wan-eth ifname enp1s0 ipv4.method auto ipv4.route-metric 100 connection.zone external connection.autoconnect yes
+# 插上光猫之后应用配置
+sudo nmcli con up wan-eth
+```
+
+然后就可以看下面firewalld的policy设置了。
+
 # DNSmasq进行dhcp与dns配置
 
 > 如果需要webui面板可以看后面的pi-hole，而不用安装dnsmasq
@@ -138,6 +153,9 @@ dhcp-host=00:e0:4c:68:01:23,192.168.22.2,Router,infinite
 # 使用cli给网卡添加zone
 sudo firewall-cmd --permanent --zone=external --add-interface=wlo1
 sudo firewall-cmd --permanent --zone=internal --add-interface=br-lan
+
+# 给备用的WAN口添加到external
+sudo firewall-cmd --permanent --zone=external --change-interface=enp1s0
 ```
 
 然后是开启内核IPv4转发：
@@ -283,7 +301,7 @@ sudo dnf install openssh-server
 sudo systemctl enable --now sshd
 ```
 
-除此之外就需要考虑防火墙了，如果是一台公网VPS，当然防火墙开放区域是网卡wlo1所在的internal，但是我们是服务于内网环境的，因此只在internal-zone中允许服务：
+除此之外就需要考虑防火墙了，如果是一台公网VPS，当然防火墙开放区域是网卡wlo1所在的external，但是我们是服务于内网环境的，因此只在internal-zone中允许服务：
 
 ```zsh
 # 允许服务ssh在internal中被访问
