@@ -3,7 +3,7 @@ title: 给Linux系统挂载一块新的SATA硬盘 | fedora | linux | GPT | ext4
 published: 2026-12-09
 updated: 2026-12-09
 pinned: false
-description: ''
+description: 记录在 Linux（Fedora）中使用 lsblk 查看磁盘、通过 fdisk 创建 GPT 分区、使用 mkfs.ext4 格式化并配置 /etc/fstab 持久化挂载新 SATA 硬盘的完整步骤。
 image: ''
 tags:
   - fdisk

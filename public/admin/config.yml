@@ -74,6 +74,7 @@ collections:
           name: "description",
           widget: "text",
           required: false,
+          hint: "正式发布（非草稿）文章必填，否则 GitHub Actions 内容校验会失败",
         }
       - {
           label: "封面图片",

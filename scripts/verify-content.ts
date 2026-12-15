@@ -199,13 +199,21 @@ async function verifyContent() {
     allPosts.every((post) => post.excerpt && post.excerpt.length > 0),
     `Every post has a non-empty excerpt`
   );
+  const missingDescriptions = publishedPosts
+    .filter((post) => !post.description?.trim())
+    .map((post) => post.slug);
+  if (missingDescriptions.length > 0) {
+    console.error(`    Missing description in published post(s): ${missingDescriptions.join(", ")}`);
+  }
   const normalizedTitles = publishedPosts.map((post) => post.title.trim().toLocaleLowerCase());
   const normalizedDescriptions = publishedPosts.map((post) =>
     (post.description || post.excerpt || "").trim().toLocaleLowerCase()
   );
   assert(
-    publishedPosts.every((post) => Boolean(post.description?.trim())),
-    `Every published post has an explicit, non-empty search description`
+    missingDescriptions.length === 0,
+    `Every published post has an explicit, non-empty search description${
+      missingDescriptions.length > 0 ? ` (missing: ${missingDescriptions.join(", ")})` : ""
+    }`
   );
   assert(
     new Set(normalizedTitles).size === publishedPosts.length,
