@@ -10,7 +10,7 @@ tags:
   - WebUI
   - Scoop
   - PM2
-draft: false
+draft: true
 ---
 
 # 相关链接
