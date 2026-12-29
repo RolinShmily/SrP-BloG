@@ -156,3 +156,136 @@ export default {
 - `GMAIL_FORWARD_TO`: 真实已验证邮件地址
 
 如此设置之后，就会在收到域名邮件时，获得飞书机器人的通知。
+
+# Telegram消息推送worker
+
+```js
+function decodeSubject(subject) {
+  if (!subject) return "(无主题)";
+
+  const normalized = subject.replace(/\r?\n[ \t]+/g, " ");
+
+  return normalized
+    .replace(
+      /=\?([^?]+)\?([bq])\?([^?]*)\?=/gi,
+      (match, charset, encoding, value) => {
+        try {
+          let bytes;
+
+          if (encoding.toLowerCase() === "b") {
+            const binary = atob(value);
+            bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+          } else {
+            const input = value.replace(/_/g, " ");
+            const output = [];
+
+            for (let i = 0; i < input.length; i++) {
+              if (
+                input[i] === "=" &&
+                /^[0-9a-f]{2}$/i.test(input.slice(i + 1, i + 3))
+              ) {
+                output.push(parseInt(input.slice(i + 1, i + 3), 16));
+                i += 2;
+              } else {
+                const code = input.charCodeAt(i);
+
+                if (code > 255) {
+                  return match;
+                }
+
+                output.push(code);
+              }
+            }
+
+            bytes = new Uint8Array(output);
+          }
+
+          return new TextDecoder(charset).decode(bytes);
+        } catch (error) {
+          console.error("Subject decode failed:", charset, error);
+          return match;
+        }
+      }
+    )
+    .trim();
+}
+
+export default {
+  async email(message, env, ctx) {
+    const rawSubject = message.headers.get("subject") || "";
+    const subject = decodeSubject(rawSubject);
+    const date = message.headers.get("date") || new Date().toUTCString();
+
+    const notification = [
+      "📧 收到新的联系邮件",
+      `发件人：${message.from}`,
+      `收件人：${message.to}`,
+      `主题：${subject}`,
+      `时间：${date}`,
+    ].join("\n");
+
+    try {
+      if (!env.TG_BOT_TOKEN || !env.TG_CHAT_ID) {
+        throw new Error("TG_BOT_TOKEN 或 TG_CHAT_ID 未配置");
+      }
+
+      // Email Worker 运行在 Cloudflare 边缘节点，直连官方 API 即可，无需经过中转 Worker
+      const apiBase = (
+        env.TG_API_BASE || "https://api.telegram.org"
+      ).replace(/\/+$/, "");
+      const response = await fetch(
+        `${apiBase}/bot${env.TG_BOT_TOKEN}/sendMessage`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            chat_id: String(env.TG_CHAT_ID),
+            text: notification,
+            disable_web_page_preview: true,
+          }),
+        }
+      );
+
+      const resultText = await response.text();
+      let resultJson = null;
+      try {
+        resultJson = resultText ? JSON.parse(resultText) : null;
+      } catch {
+        // 非 JSON 交由下方统一打印
+      }
+
+      if (!response.ok || resultJson?.ok !== true) {
+        console.error(
+          "Telegram error:",
+          response.status,
+          resultJson?.description || resultText.slice(0, 200)
+        );
+      } else {
+        console.log(
+          "Telegram message sent, id:",
+          resultJson.result?.message_id
+        );
+      }
+    } catch (error) {
+      console.error("Telegram notification failed:", error);
+    }
+
+    try {
+      if (!env.GMAIL_FORWARD_TO) {
+        throw new Error("GMAIL_FORWARD_TO 未配置");
+      }
+
+      await message.forward(env.GMAIL_FORWARD_TO);
+      console.log("Email forwarded to Gmail");
+    } catch (error) {
+      console.error("Gmail forwarding failed:", error);
+      throw error;
+    }
+  },
+};
+```
+- `TG_BOT_TOKEN`：BotFather获取
+- `TG_CHAT_ID`：会话ID
+- `GMAIL_FORWARD_TO`：原邮箱转发地址
