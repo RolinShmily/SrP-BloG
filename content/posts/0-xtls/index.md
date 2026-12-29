@@ -41,6 +41,7 @@ draft: true
 - [V2rayNG](https://v2rayng.2dust.link/)
 - [V2rayA](https://github.com/v2rayA/v2rayA)
 - [Shadowrocket](https://shadowlaunch.com/)
+- [Clash](https://apps.apple.com/app/id6794257189)
 - [Surge](https://nssurge.com/)
 - [Stash](https://stash.wiki/)
 - [OpenClash](https://github.com/vernesong/openclash)
