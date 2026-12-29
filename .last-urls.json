@@ -62,10 +62,11 @@
     "https://blog.srprolin.com/posts/6-srp-cfg-1/",
     "https://blog.srprolin.com/posts/61-cf-tunnel-vps/",
     "https://blog.srprolin.com/posts/62-fedora-homerouter/",
+    "https://blog.srprolin.com/posts/63-fdisk-1/",
+    "https://blog.srprolin.com/posts/64-telegram-cf-worker/",
     "https://blog.srprolin.com/posts/7-zerotier-1/",
     "https://blog.srprolin.com/posts/8-obs-1/",
     "https://blog.srprolin.com/posts/9-markdown-1/",
-    "https://blog.srprolin.com/posts/fdisk-1/",
     "https://blog.srprolin.com/tags/",
     "https://blog.srprolin.com/tags/AI/",
     "https://blog.srprolin.com/tags/ArchLinux/",
@@ -100,5 +101,5 @@
     "https://blog.srprolin.com/tags/Windows/",
     "https://blog.srprolin.com/tags/Zerotier/"
   ],
-  "timestamp": 1798271910176
+  "timestamp": 1798562753559
 }
