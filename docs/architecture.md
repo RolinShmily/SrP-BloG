@@ -251,7 +251,7 @@ CI（`.github/workflows/`）：
 | 工作流 | 触发 | 作用 |
 | --- | --- | --- |
 | `deploy.yml` | push `main`（忽略 `services/cms/**`） | install → lint → typecheck → sync assets → verify-content → build → `wrangler deploy` |
-| `indexnow.yml` | push `main` | build → 读取 sitemap 增量 → IndexNow 提交 → 提交 URL 记录 |
+| `indexnow.yml` | `deploy.yml` 在 `main` 成功后（`workflow_run`） | 直接从 `content/` 计算 sitemap 增量 → IndexNow 提交 → 提交 URL 记录 |
 | `cms.yml` | PR / `main` | CMS OAuth 服务测试与部署 |
 | `friend-link.yml` | Issue（`opened`/`edited`/`labeled`）与 `/recheck` 评论 | 调用 `scripts/friend-link/cli.mjs issue`：校验格式、唯一性、可达性与双向回链，全部通过后自动创建 PR 待站长人工合并 |
 

@@ -12,6 +12,7 @@
 | `pnpm lint` | `eslint --ext .ts,.tsx --max-warnings 0 .` | 零警告 |
 | `pnpm verify-content` | `tsx scripts/verify-content.ts` | 内容/排序/i18n/SEO helper 等 85 项校验 |
 | `pnpm verify-seo` | `tsx scripts/verify-seo.ts` | 审计 `build/client/`，需先构建 |
+| `pnpm indexnow` | `tsx scripts/indexnow-submit.ts` | 计算 sitemap URL 增量并提交 IndexNow（支持 `--dry-run`） |
 | `pnpm fonts` | `tsx scripts/fetch-fonts.ts` | 复用缓存或下载字体 |
 | `pnpm fonts -- --force` | 同上，带 `--force` | 强制重新下载 |
 | `pnpm sync-assets` | `tsx scripts/sync-post-assets.ts` | 同步文章资源与缩略图 |

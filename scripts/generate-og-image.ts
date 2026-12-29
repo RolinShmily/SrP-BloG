@@ -1201,30 +1201,32 @@ interface FontSpec {
   url: string;
 }
 
+// Pinned to immutable Fontsource v5 releases: v6.0.0+ dropped `.woff` files,
+// so `@latest` returns 404 on cold builds without `.cache/satori-fonts`.
 const FONT_SPECS: FontSpec[] = [
   {
     name: "Noto Sans SC",
     weight: 400,
     file: "noto-sans-sc-400.woff",
-    url: "https://cdn.jsdelivr.net/fontsource/fonts/noto-sans-sc@latest/chinese-simplified-400-normal.woff",
+    url: "https://cdn.jsdelivr.net/fontsource/fonts/noto-sans-sc@5.3.2/chinese-simplified-400-normal.woff",
   },
   {
     name: "Noto Sans SC",
     weight: 700,
     file: "noto-sans-sc-700.woff",
-    url: "https://cdn.jsdelivr.net/fontsource/fonts/noto-sans-sc@latest/chinese-simplified-700-normal.woff",
+    url: "https://cdn.jsdelivr.net/fontsource/fonts/noto-sans-sc@5.3.2/chinese-simplified-700-normal.woff",
   },
   {
     name: "JetBrains Mono",
     weight: 400,
     file: "jetbrains-mono-400.woff",
-    url: "https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono@latest/latin-400-normal.woff",
+    url: "https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono@5.2.8/latin-400-normal.woff",
   },
   {
     name: "JetBrains Mono",
     weight: 700,
     file: "jetbrains-mono-700.woff",
-    url: "https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono@latest/latin-700-normal.woff",
+    url: "https://cdn.jsdelivr.net/fontsource/fonts/jetbrains-mono@5.2.8/latin-700-normal.woff",
   },
 ];
 

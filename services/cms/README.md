@@ -146,7 +146,7 @@ and can select the repository-root blog Worker in this monorepo, so this workflo
 passes the Secrets file directly to the configured CMS deployment instead.
 
 Changes limited to the CMS service or its workflow skip the blog's `deploy.yml`
-and `indexnow.yml` builds. Changes to `public/admin/` still deploy the blog's static
+build (and therefore the downstream `indexnow.yml` workflow). Changes to `public/admin/` still deploy the blog's static
 files. Content saved through the CMS still triggers normal blog publication:
 these commits use the user's OAuth token, so they can trigger push workflows.
 

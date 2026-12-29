@@ -177,7 +177,7 @@ pnpm verify-content
 
 `pnpm build` 末尾会自动执行 `verify-seo`。CI 的 `deploy.yml` 顺序与本地一致：install → lint → typecheck → sync assets → verify-content → build（内含字体、OG、Pagefind、404 处理、SEO 审计）→ 部署。
 
-`indexnow.yml` 在 push `main` 后读取 `build/client/sitemap.xml`，增量提交新 URL。CI 还需要 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；CMS 工作流额外需要 `CMS_GITHUB_CLIENT_ID`、`CMS_GITHUB_CLIENT_SECRET`。
+`indexnow.yml` 在 `deploy.yml` 于 `main` 部署成功后通过 `workflow_run` 触发，复用 `src/lib/sitemap.ts` 直接计算 URL 增量并提交 IndexNow（无需重复构建）。CI 还需要 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`；CMS 工作流额外需要 `CMS_GITHUB_CLIENT_ID`、`CMS_GITHUB_CLIENT_SECRET`。
 
 ## 8. 提交与 PR
 
